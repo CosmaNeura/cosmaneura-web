@@ -802,7 +802,7 @@ test("public copy does not promise unverified or inactive features", () => {
   assert.match(read("mcd.html"), /Limited Cosmas rollout for MyCatholicDoctor work-email users/);
 });
 
-test("public list-price copy denies checkout, trial, and card collection", () => {
+test("public pricing copy states $89, 14-day trial, and card at Cosmas checkout", () => {
   for (const page of ["index.html", "catholic.html"]) {
     const html = read(page);
     const pricing = html.match(/<section class="block" id="pricing">[\s\S]*?<\/section>/);
@@ -812,12 +812,28 @@ test("public list-price copy denies checkout, trial, and card collection", () =>
     assert.match(pricing[0], /20 active clinician seats per practice/i, page);
     assert.match(
       pricing[0],
-      /<strong>List price only:<\/strong> \$89 per active clinician per month is the public list price/i,
+      /<strong>Pricing:<\/strong> \$89 per active clinician per month/i,
+      page,
+    );
+    assert.match(
+      pricing[0],
+      /Cosmas checkout starts a 14-day trial and asks for a card/i,
+      page,
+    );
+    assert.match(
+      pricing[0],
+      /This site does not offer checkout or create a paid plan; checkout happens in Cosmas/i,
+      page,
+    );
+    assert.match(
+      pricing[0],
+      /There is no charge during the 14-day trial; the card is charged after the trial unless cancelled/i,
       page,
     );
     assert.doesNotMatch(html.replace(pricing[0], ""), /\$89/, page);
-    assert.match(html, /No 14-day trial begins at checkout/i, page);
-    assert.match(html, /no card is collected during onboarding/i, page);
+    assert.doesNotMatch(html, /No 14-day trial begins at checkout/i, page);
+    assert.doesNotMatch(html, /no card is collected during onboarding/i, page);
+    assert.doesNotMatch(html, /Continuing to Cosmas does not charge you/i, page);
     assert.match(
       html,
       /practice controls workforce membership/i,
@@ -827,8 +843,14 @@ test("public list-price copy denies checkout, trial, and card collection", () =>
   }
 
   const success = read("success.html");
-  assert.match(success, /No 14-day trial begins at checkout/i);
-  assert.match(success, /no card is collected during onboarding/i);
+  assert.match(success, /\$89 per active clinician per month/i);
+  assert.match(success, /Checkout starts a 14-day trial and asks for a card/i);
+  assert.match(
+    success,
+    /There is no charge during the 14-day trial; the card is charged after the trial unless cancelled/i,
+  );
+  assert.doesNotMatch(success, /No 14-day trial begins at checkout/i);
+  assert.doesNotMatch(success, /no card is collected during onboarding/i);
   assert.match(success, /practice controls workforce membership/i);
   assert.match(success, /not credential or licensure review/i);
 
@@ -989,7 +1011,11 @@ test("the internal capability catalog distinguishes the live workflow from unoff
     assert.ok(builtHome.endsWith(sourceAfterCatalog));
     assert.match(
       builtHome,
-      /<strong>List price only:<\/strong> \$89 per active clinician per month is the public list price/i,
+      /<strong>Pricing:<\/strong> \$89 per active clinician per month/i,
+    );
+    assert.match(
+      builtHome,
+      /Cosmas checkout starts a 14-day trial and asks for a card/i,
     );
     assert.doesNotMatch(builtHome, /\$60\b/);
     assert.doesNotMatch(builtHome, /href="[^"]*checkout/i);
