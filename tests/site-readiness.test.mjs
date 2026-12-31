@@ -802,7 +802,47 @@ test("public copy does not promise unverified or inactive features", () => {
   assert.match(read("mcd.html"), /Limited Cosmas rollout for MyCatholicDoctor work-email users/);
 });
 
-test("public list-price copy denies checkout, trial, and card collection", () => {
+test("home lead and platform copy mark draft SOAP note and visit prep available today", () => {
+  const home = read("index.html");
+  const lead = home.match(/<p class="lead">([\s\S]*?)<\/p>/);
+  assert.ok(lead, "index.html: missing hero lead");
+  assert.match(
+    lead[1],
+    /Today: the draft SOAP note and visit prep are available/i,
+  );
+  assert.match(lead[1], /Next: agents for intake and billing support, in development/i);
+  assert.doesNotMatch(lead[1], /Next: agents for visit prep/i);
+
+  const platform = home.match(
+    /<section class="block" id="platform"[^>]*>([\s\S]*?)<\/section>/,
+  );
+  assert.ok(platform, "index.html: missing platform section");
+  assert.match(
+    platform[1],
+    /The draft note and visit prep are available today\. The rest are in development and are not offered today/i,
+  );
+  assert.doesNotMatch(
+    platform[1],
+    /The draft note is the first one available\. The rest are in development and are not offered today/i,
+  );
+
+  const visitPrep = platform[1].match(
+    /<div class="feat"><h3>Visit prep<\/h3><p>([\s\S]*?)<\/p><\/div>/,
+  );
+  assert.ok(visitPrep, "index.html: missing Visit prep feature");
+  assert.match(visitPrep[1], /^Available today\./i);
+
+  const developmentFeatures = platform[1].match(
+    /<div class="features reveal">\s*<div class="feat"><h3>Intake<\/h3>[\s\S]*?<h3>Billing support<\/h3>[\s\S]*?<\/div>\s*<\/div>/,
+  );
+  assert.ok(
+    developmentFeatures,
+    "index.html: Intake and Billing support should remain the in-development feature list",
+  );
+  assert.doesNotMatch(developmentFeatures[0], /Visit prep/i);
+});
+
+test("public pricing copy states $89, 14-day trial, and card at Cosmas checkout", () => {
   for (const page of ["index.html", "catholic.html"]) {
     const html = read(page);
     const pricing = html.match(/<section class="block" id="pricing">[\s\S]*?<\/section>/);
@@ -812,12 +852,28 @@ test("public list-price copy denies checkout, trial, and card collection", () =>
     assert.match(pricing[0], /20 active clinician seats per practice/i, page);
     assert.match(
       pricing[0],
-      /<strong>List price only:<\/strong> \$89 per active clinician per month is the public list price/i,
+      /<strong>Pricing:<\/strong> \$89 per active clinician per month/i,
+      page,
+    );
+    assert.match(
+      pricing[0],
+      /Cosmas checkout starts a 14-day trial and asks for a card/i,
+      page,
+    );
+    assert.match(
+      pricing[0],
+      /This site does not offer checkout or create a paid plan; checkout happens in Cosmas/i,
+      page,
+    );
+    assert.match(
+      pricing[0],
+      /There is no charge during the 14-day trial; the card is charged after the trial unless cancelled/i,
       page,
     );
     assert.doesNotMatch(html.replace(pricing[0], ""), /\$89/, page);
-    assert.match(html, /No 14-day trial begins at checkout/i, page);
-    assert.match(html, /no card is collected during onboarding/i, page);
+    assert.doesNotMatch(html, /No 14-day trial begins at checkout/i, page);
+    assert.doesNotMatch(html, /no card is collected during onboarding/i, page);
+    assert.doesNotMatch(html, /Continuing to Cosmas does not charge you/i, page);
     assert.match(
       html,
       /practice controls workforce membership/i,
@@ -827,8 +883,14 @@ test("public list-price copy denies checkout, trial, and card collection", () =>
   }
 
   const success = read("success.html");
-  assert.match(success, /No 14-day trial begins at checkout/i);
-  assert.match(success, /no card is collected during onboarding/i);
+  assert.match(success, /\$89 per active clinician per month/i);
+  assert.match(success, /Checkout starts a 14-day trial and asks for a card/i);
+  assert.match(
+    success,
+    /There is no charge during the 14-day trial; the card is charged after the trial unless cancelled/i,
+  );
+  assert.doesNotMatch(success, /No 14-day trial begins at checkout/i);
+  assert.doesNotMatch(success, /no card is collected during onboarding/i);
   assert.match(success, /practice controls workforce membership/i);
   assert.match(success, /not credential or licensure review/i);
 
@@ -911,7 +973,7 @@ test("the internal capability catalog distinguishes the live workflow from unoff
     [
       "available",
       "not_offered",
-      "not_offered",
+      "available",
       "not_offered",
       "not_offered",
     ],
@@ -926,13 +988,17 @@ test("the internal capability catalog distinguishes the live workflow from unoff
   }
 
   const soapNote = productCapabilities.find(({ key }) => key === "soap_note");
+  const sessionPrep = productCapabilities.find(({ key }) => key === "session_prep");
   const intake = productCapabilities.find(({ key }) => key === "intake_prep");
   const available = productCapabilities.filter(({ status }) => status === "available");
   const notOffered = productCapabilities.filter(({ status }) => status === "not_offered");
-  assert.deepEqual(available.map(({ key }) => key), ["soap_note"]);
+  assert.deepEqual(available.map(({ key }) => key), ["soap_note", "session_prep"]);
   assert.match(soapNote.description, /Upload a visit recording/i);
   assert.match(soapNote.description, /review and edit the draft SOAP note/i);
   assert.match(soapNote.description, /copy and paste/i);
+  assert.equal(sessionPrep.status, "available");
+  assert.match(sessionPrep.description, /visit brief/i);
+  assert.match(sessionPrep.description, /review it before you walk in/i);
   assert.equal(intake.status, "not_offered");
 
   const forbiddenUnpublishedClaims =
@@ -966,9 +1032,13 @@ test("the internal capability catalog distinguishes the live workflow from unoff
     assert.ok(catalog, "built homepage retains the inert catalog boundary");
     assert.doesNotMatch(builtHome, /PRODUCT_CAPABILITY_CATALOG/);
     assert.equal((catalog[1].match(/data-capability="soap_note"/g) ?? []).length, 1);
+    assert.equal((catalog[1].match(/data-capability="session_prep"/g) ?? []).length, 1);
     assert.ok(catalog[1].includes(soapNote.name));
+    assert.ok(catalog[1].includes(sessionPrep.name));
     assert.ok(catalog[1].includes(capabilityStatuses[soapNote.status]));
+    assert.ok(catalog[1].includes(capabilityStatuses[sessionPrep.status]));
     assert.ok(catalog[1].includes(soapNote.description));
+    assert.ok(catalog[1].includes(sessionPrep.description));
     assert.doesNotMatch(
       catalog[1].replace(/<[^>]+>/g, " "),
       forbiddenUnpublishedClaims,
@@ -989,7 +1059,11 @@ test("the internal capability catalog distinguishes the live workflow from unoff
     assert.ok(builtHome.endsWith(sourceAfterCatalog));
     assert.match(
       builtHome,
-      /<strong>List price only:<\/strong> \$89 per active clinician per month is the public list price/i,
+      /<strong>Pricing:<\/strong> \$89 per active clinician per month/i,
+    );
+    assert.match(
+      builtHome,
+      /Cosmas checkout starts a 14-day trial and asks for a card/i,
     );
     assert.doesNotMatch(builtHome, /\$60\b/);
     assert.doesNotMatch(builtHome, /href="[^"]*checkout/i);
