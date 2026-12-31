@@ -802,6 +802,46 @@ test("public copy does not promise unverified or inactive features", () => {
   assert.match(read("mcd.html"), /Limited Cosmas rollout for MyCatholicDoctor work-email users/);
 });
 
+test("home lead and platform copy mark draft SOAP note and visit prep available today", () => {
+  const home = read("index.html");
+  const lead = home.match(/<p class="lead">([\s\S]*?)<\/p>/);
+  assert.ok(lead, "index.html: missing hero lead");
+  assert.match(
+    lead[1],
+    /Today: the draft SOAP note and visit prep are available/i,
+  );
+  assert.match(lead[1], /Next: agents for intake and billing support, in development/i);
+  assert.doesNotMatch(lead[1], /Next: agents for visit prep/i);
+
+  const platform = home.match(
+    /<section class="block" id="platform"[^>]*>([\s\S]*?)<\/section>/,
+  );
+  assert.ok(platform, "index.html: missing platform section");
+  assert.match(
+    platform[1],
+    /The draft note and visit prep are available today\. The rest are in development and are not offered today/i,
+  );
+  assert.doesNotMatch(
+    platform[1],
+    /The draft note is the first one available\. The rest are in development and are not offered today/i,
+  );
+
+  const visitPrep = platform[1].match(
+    /<div class="feat"><h3>Visit prep<\/h3><p>([\s\S]*?)<\/p><\/div>/,
+  );
+  assert.ok(visitPrep, "index.html: missing Visit prep feature");
+  assert.match(visitPrep[1], /^Available today\./i);
+
+  const developmentFeatures = platform[1].match(
+    /<div class="features reveal">\s*<div class="feat"><h3>Intake<\/h3>[\s\S]*?<h3>Billing support<\/h3>[\s\S]*?<\/div>\s*<\/div>/,
+  );
+  assert.ok(
+    developmentFeatures,
+    "index.html: Intake and Billing support should remain the in-development feature list",
+  );
+  assert.doesNotMatch(developmentFeatures[0], /Visit prep/i);
+});
+
 test("public pricing copy states $89, 14-day trial, and card at Cosmas checkout", () => {
   for (const page of ["index.html", "catholic.html"]) {
     const html = read(page);
@@ -933,7 +973,7 @@ test("the internal capability catalog distinguishes the live workflow from unoff
     [
       "available",
       "not_offered",
-      "not_offered",
+      "available",
       "not_offered",
       "not_offered",
     ],
@@ -948,13 +988,17 @@ test("the internal capability catalog distinguishes the live workflow from unoff
   }
 
   const soapNote = productCapabilities.find(({ key }) => key === "soap_note");
+  const sessionPrep = productCapabilities.find(({ key }) => key === "session_prep");
   const intake = productCapabilities.find(({ key }) => key === "intake_prep");
   const available = productCapabilities.filter(({ status }) => status === "available");
   const notOffered = productCapabilities.filter(({ status }) => status === "not_offered");
-  assert.deepEqual(available.map(({ key }) => key), ["soap_note"]);
+  assert.deepEqual(available.map(({ key }) => key), ["soap_note", "session_prep"]);
   assert.match(soapNote.description, /Upload a visit recording/i);
   assert.match(soapNote.description, /review and edit the draft SOAP note/i);
   assert.match(soapNote.description, /copy and paste/i);
+  assert.equal(sessionPrep.status, "available");
+  assert.match(sessionPrep.description, /visit brief/i);
+  assert.match(sessionPrep.description, /review it before you walk in/i);
   assert.equal(intake.status, "not_offered");
 
   const forbiddenUnpublishedClaims =
@@ -988,9 +1032,13 @@ test("the internal capability catalog distinguishes the live workflow from unoff
     assert.ok(catalog, "built homepage retains the inert catalog boundary");
     assert.doesNotMatch(builtHome, /PRODUCT_CAPABILITY_CATALOG/);
     assert.equal((catalog[1].match(/data-capability="soap_note"/g) ?? []).length, 1);
+    assert.equal((catalog[1].match(/data-capability="session_prep"/g) ?? []).length, 1);
     assert.ok(catalog[1].includes(soapNote.name));
+    assert.ok(catalog[1].includes(sessionPrep.name));
     assert.ok(catalog[1].includes(capabilityStatuses[soapNote.status]));
+    assert.ok(catalog[1].includes(capabilityStatuses[sessionPrep.status]));
     assert.ok(catalog[1].includes(soapNote.description));
+    assert.ok(catalog[1].includes(sessionPrep.description));
     assert.doesNotMatch(
       catalog[1].replace(/<[^>]+>/g, " "),
       forbiddenUnpublishedClaims,

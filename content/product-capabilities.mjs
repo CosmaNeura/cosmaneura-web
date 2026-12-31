@@ -22,8 +22,9 @@ export const productCapabilities = Object.freeze([
   Object.freeze({
     key: "session_prep",
     name: "Session Prep",
-    status: "not_offered",
-    description: "Not offered as a public Cosmas product.",
+    status: "available",
+    description:
+      "Assemble a visit brief from the context you choose, then review it before you walk in.",
   }),
   Object.freeze({
     key: "scribe",
